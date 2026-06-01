@@ -1,29 +1,40 @@
 # Quanto AI
 
-> AI-powered short video generator — a self-hosted Revid.ai-style clone.
-> Type a topic, get a ready-to-post 9:16 TikTok / Reels / Shorts in minutes.
+> 100% free AI-powered short video generator (Revid.ai-style clone).
+> Type a topic — get a TikTok / Reels / YouTube Shorts in minutes.
+
+## Free stack
+
+| Component | Service | Cost |
+|-----------|---------|------|
+| Script | **Groq** Llama 3.3 70B | Free (no card) |
+| Subtitles | **Groq** Whisper Large v3 | Free |
+| Voice | **Microsoft Edge TTS** | Free, no API key, unlimited |
+| Stock footage | **Pexels** | Free |
+| Database | **SQLite** | Free, local |
+| Composition | **FFmpeg** | Free, local |
+
+You only need **2 free API keys**: Groq and Pexels. No credit card.
 
 ## Features
 
-- **AI script** — GPT-4o-mini generates hook-driven scripts in 4 styles:
-  - Reddit Story · Top Facts · Would You Rather · Italian Brainrot
-- **Realistic voice** — ElevenLabs Turbo v2.5 TTS in 30+ languages
-- **Gameplay backgrounds** — Minecraft Parkour, Subway Surfers, GTA, Satisfying
-  (local pre-uploaded library, with Pexels fallback)
-- **Animated subtitles** — Whisper word-level timestamps + TikTok-style yellow
-  pop-in `.ass` subtitles burned in via FFmpeg
-- **Auto composition** — 1080x1920 9:16 MP4, audio mix, thumbnail
-- **Live progress tracking** — every pipeline stage streamed to UI
-- **Library** — browse, preview, download, delete
+- **AI script** in 4 styles: Reddit Story · Top Facts · Would You Rather · Italian Brainrot
+- **400+ voices** in 140+ languages (including O'zbekcha, Russian, Turkish)
+- **Gameplay backgrounds**: Minecraft Parkour, Subway Surfers, GTA, Satisfying
+  (local pre-uploaded library + Pexels fallback)
+- **Word-level animated subtitles** — Whisper timestamps + TikTok yellow `.ass` burned via FFmpeg
+- **9:16 1080x1920 MP4** with thumbnail
+- **Live progress UI** — every pipeline stage streamed to the client
+- **Library** — preview, download, delete
 
 ## Tech stack
 
 - **Next.js 14** (App Router) + TypeScript + Tailwind
-- **Prisma** + SQLite (swap to Postgres in `schema.prisma` for prod)
-- **OpenAI** (GPT-4o-mini for scripts, Whisper for subs)
-- **ElevenLabs** (TTS)
-- **Pexels API** (stock footage fallback)
-- **FFmpeg** via `fluent-ffmpeg` (composition + thumbnails)
+- **Prisma** + SQLite (job tracking; swap to Postgres for prod)
+- **Groq SDK** (`groq-sdk`) — script + Whisper
+- **msedge-tts** — Microsoft Edge neural voices
+- **Pexels API** — stock fallback
+- **fluent-ffmpeg** — composition
 
 ## Architecture
 
@@ -38,121 +49,82 @@ User -> POST /api/generate
           |
           v
     orchestrator (lib/pipeline/orchestrator.ts)
-       1. script.ts   (GPT)         -> progress 10
-       2. tts.ts      (ElevenLabs)  -> progress 30
-       3. stock.ts    (local/Pexels)-> progress 50
-       4. subtitles.ts(Whisper)     -> progress 70
-       5. compose.ts  (FFmpeg)      -> progress 90
-       6. done                      -> progress 100
+       1. script.ts     (Groq Llama 3.3) -> 10%
+       2. tts.ts        (Edge TTS)        -> 30%
+       3. stock.ts      (local / Pexels)  -> 50%
+       4. subtitles.ts  (Groq Whisper)    -> 70%
+       5. compose.ts    (FFmpeg)          -> 90%
+       6. done                            -> 100%
 
 Frontend polls GET /api/jobs/:id every 2s.
-```
-
-## Project structure
-
-```
-quanto-ai/
-├── app/
-│   ├── api/
-│   │   ├── generate/route.ts      # POST: start a job
-│   │   ├── jobs/[id]/route.ts     # GET: poll progress
-│   │   └── videos/[id]/route.ts   # GET / DELETE
-│   ├── create/page.tsx            # Form UI
-│   ├── library/page.tsx           # Grid of generations
-│   ├── page.tsx                   # Landing
-│   └── layout.tsx
-├── components/
-│   ├── video-form.tsx
-│   ├── progress-tracker.tsx
-│   └── video-library.tsx
-├── lib/
-│   ├── pipeline/
-│   │   ├── script.ts
-│   │   ├── tts.ts
-│   │   ├── stock.ts
-│   │   ├── subtitles.ts
-│   │   ├── compose.ts
-│   │   └── orchestrator.ts
-│   ├── db.ts
-│   ├── env.ts
-│   ├── jobs.ts
-│   └── types.ts
-├── prisma/schema.prisma
-└── public/
-    ├── backgrounds/               # drop .mp4 gameplay here
-    │   ├── minecraft_parkour/
-    │   ├── subway_surfers/
-    │   ├── gta_driving/
-    │   └── satisfying/
-    └── generated/                 # output (gitignored)
 ```
 
 ## Prerequisites
 
 1. **Node.js 20+**
-2. **FFmpeg installed and in PATH**
+2. **FFmpeg** in PATH
    - macOS: `brew install ffmpeg`
    - Ubuntu: `sudo apt install ffmpeg`
-   - Windows: `winget install ffmpeg`
-3. **API keys:**
-   - [OpenAI](https://platform.openai.com/api-keys) — script + Whisper
-   - [ElevenLabs](https://elevenlabs.io) — TTS
-   - [Pexels](https://www.pexels.com/api/) — free stock fallback
+   - Windows: download from [ffmpeg.org](https://ffmpeg.org/download.html) and add to PATH
+3. **Two free API keys:**
+   - [console.groq.com](https://console.groq.com) — sign up, create API key (no credit card)
+   - [pexels.com/api](https://www.pexels.com/api/) — sign up, copy key (unlimited free)
 
 ## Setup
 
 ```bash
-# 1. Install
+git clone https://github.com/kryntalix/quanto-ai.git
+cd quanto-ai
 npm install
-
-# 2. Configure
 cp .env.example .env
-# Then edit .env and fill in your keys
-
-# 3. Database
+# Edit .env: paste your GROQ_API_KEY and PEXELS_API_KEY
 npx prisma db push
-
-# 4. (Optional) Add gameplay backgrounds
-mkdir -p public/backgrounds/minecraft_parkour
-# Drop a few minecraft parkour .mp4 files inside.
-# Repeat for subway_surfers, gta_driving, satisfying.
-# If a folder is empty, Pexels fallback is used.
-
-# 5. Run
 npm run dev
 ```
 
-Open <http://localhost:3000>.
+Open <http://localhost:3000> and create your first video.
+
+## Voice options
+
+Edge TTS provides 400+ neural voices for free, no API key required. Preset
+language defaults are wired up in `lib/pipeline/tts.ts#pickDefaultVoice`. You
+can override per request via the **Voice** dropdown in the create form, or
+globally with `EDGE_TTS_VOICE` in `.env`.
+
+A few favourites:
+
+| Language | Voice | Style |
+|----------|-------|-------|
+| English | `en-US-AriaNeural` | Female, warm, conversational |
+| English | `en-US-GuyNeural` | Male, casual |
+| O'zbekcha | `uz-UZ-MadinaNeural` | Ayol, neytral |
+| O'zbekcha | `uz-UZ-SardorNeural` | Erkak |
+| Russian | `ru-RU-SvetlanaNeural` | Female |
+| Turkish | `tr-TR-EmelNeural` | Female |
+
+Full list: [Microsoft docs](https://learn.microsoft.com/azure/ai-services/speech-service/language-support).
 
 ## Adding gameplay backgrounds
 
-The `getBackgroundVideo` helper looks in `public/backgrounds/<background>/`
-first and picks a random `.mp4`/`.mov`/`.webm`.
+Drop `.mp4` / `.mov` / `.webm` files into `public/backgrounds/<background>/`.
+The pipeline picks one at random per generation, loops & crops it to 9:16
+1080x1920, and burns subtitles on top. Empty folder → Pexels fallback.
 
-For a real Revid.ai-quality library:
+## Switching to production
 
-- 5-10 long Minecraft Parkour clips (10-30 minutes each, 1080p, vertical)
-- Same for Subway Surfers and GTA
-- The composer auto-loops & crops, so any aspect ratio works
-
-> Make sure you have rights to the gameplay you upload. Many YouTube channels
-> publish royalty-free Minecraft Parkour packs intended for this exact use case.
-
-## Switching to Postgres + BullMQ (production)
-
-1. `prisma/schema.prisma`: change provider to `"postgresql"` and update `DATABASE_URL`.
-2. Replace `lib/jobs.ts` with a BullMQ producer; run `runPipeline` in a separate
-   worker process. The interface (`enqueueJob({ videoId, ... })`) stays the same.
-3. Move generated assets to S3 / Cloudflare R2 and store CDN URLs in `videoPath`.
+1. `prisma/schema.prisma`: provider `"postgresql"`, set Postgres `DATABASE_URL`.
+2. Replace `lib/jobs.ts` with a BullMQ producer; run `runPipeline` in a
+   separate worker. The interface (`enqueueJob({ videoId, ... })`) is unchanged.
+3. Move `public/generated/` to S3 / Cloudflare R2 and store CDN URLs.
 
 ## Roadmap
 
-- [ ] Reddit auto-fetcher (r/AmItheAsshole real posts)
-- [ ] Multiple voices per video (dialogue mode)
+- [ ] Reddit auto-fetcher (real posts from r/AmItheAsshole)
+- [ ] Multi-voice dialogue (different speakers)
 - [ ] AI character images (Flux) for Italian brainrot
-- [ ] Brand-safe music library
-- [ ] Scheduled posting to TikTok / YouTube Shorts API
-- [ ] User auth + multi-tenant credits
+- [ ] Royalty-free music library
+- [ ] Scheduled posting to TikTok / YouTube Shorts
+- [ ] Auth + multi-tenant credits
 
 ## License
 

@@ -1,7 +1,7 @@
 import path from "path";
 import { prisma } from "../db";
 import { generateScript } from "./script";
-import { generateSpeech } from "./tts";
+import { generateSpeech, pickDefaultVoice } from "./tts";
 import { getBackgroundVideo } from "./stock";
 import { generateSubtitles } from "./subtitles";
 import { composeVideo, getAudioDuration } from "./compose";
@@ -62,11 +62,12 @@ export async function runPipeline(args: RunPipelineArgs): Promise<void> {
       data: { scriptText: script.text, title: script.title },
     });
 
-    // 2. TTS
+    // 2. TTS — Microsoft Edge TTS (free, language-aware default voice)
     await updateProgress(args.videoId, "tts");
+    const voice = args.voice && args.voice !== "default" ? args.voice : pickDefaultVoice(args.language);
     const tts = await generateSpeech({
       text: script.text,
-      voiceId: args.voice,
+      voice,
       outputPath: audioPath,
     });
 
