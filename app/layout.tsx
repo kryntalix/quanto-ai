@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Sparkles, Video, Library } from "lucide-react";
+import LogoutButton from "@/components/logout-button";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <Link href="/library" className="btn-ghost">
                   <Library className="w-4 h-4" /> Library
                 </Link>
+                <LogoutButton />
               </nav>
             </div>
           </header>

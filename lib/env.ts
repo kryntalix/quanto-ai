@@ -11,6 +11,10 @@ const envSchema = z.object({
   // See: https://github.com/Migushthe2nd/MsEdgeTTS for full list.
   EDGE_TTS_VOICE: z.string().default("en-US-AriaNeural"),
 
+  // Optional: when set, the entire app is locked behind a password gate.
+  // If empty/unset, the app is fully open (useful for local dev).
+  APP_PASSWORD: z.string().optional(),
+
   DATABASE_URL: z.string().default("file:./dev.db"),
   NEXT_PUBLIC_APP_URL: z.string().default("http://localhost:3000"),
 });
