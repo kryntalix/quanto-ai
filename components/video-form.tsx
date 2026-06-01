@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Wand2, Loader2 } from "lucide-react";
 import ProgressTracker from "./progress-tracker";
 import type { VideoStyle, Background } from "@/lib/types";
@@ -27,15 +27,52 @@ const LANGUAGES = [
   { value: "tr", label: "Türkçe" },
 ];
 
+// Curated Edge TTS voices per language (free, no API key)
+const VOICES: Record<string, { value: string; label: string }[]> = {
+  en: [
+    { value: "en-US-AriaNeural",   label: "Aria (US, female, warm)" },
+    { value: "en-US-GuyNeural",    label: "Guy (US, male, casual)" },
+    { value: "en-US-JennyNeural",  label: "Jenny (US, female, clear)" },
+    { value: "en-US-DavisNeural",  label: "Davis (US, male, deep)" },
+    { value: "en-GB-SoniaNeural",  label: "Sonia (UK, female)" },
+    { value: "en-GB-RyanNeural",   label: "Ryan (UK, male)" },
+  ],
+  uz: [
+    { value: "uz-UZ-MadinaNeural", label: "Madina (ayol)" },
+    { value: "uz-UZ-SardorNeural", label: "Sardor (erkak)" },
+  ],
+  ru: [
+    { value: "ru-RU-SvetlanaNeural", label: "Svetlana (jenshina)" },
+    { value: "ru-RU-DmitryNeural",   label: "Dmitry (mujchina)" },
+  ],
+  es: [
+    { value: "es-ES-ElviraNeural", label: "Elvira (Spain, female)" },
+    { value: "es-MX-DaliaNeural",  label: "Dalia (Mexico, female)" },
+    { value: "es-MX-JorgeNeural",  label: "Jorge (Mexico, male)" },
+  ],
+  tr: [
+    { value: "tr-TR-EmelNeural",   label: "Emel (kadın)" },
+    { value: "tr-TR-AhmetNeural",  label: "Ahmet (erkek)" },
+  ],
+};
+
 export default function VideoForm() {
   const [topic, setTopic] = useState("");
   const [style, setStyle] = useState<VideoStyle>("reddit_story");
   const [background, setBackground] = useState<Background>("minecraft_parkour");
   const [language, setLanguage] = useState("en");
   const [duration, setDuration] = useState(60);
+  const [voice, setVoice] = useState<string>("default");
   const [submitting, setSubmitting] = useState(false);
   const [jobId, setJobId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const voiceOptions = useMemo(() => VOICES[language] ?? VOICES.en, [language]);
+
+  function onLanguageChange(next: string) {
+    setLanguage(next);
+    setVoice("default");
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -46,7 +83,7 @@ export default function VideoForm() {
       const res = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ topic, style, background, language, duration }),
+        body: JSON.stringify({ topic, style, background, language, duration, voice }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -126,14 +163,14 @@ export default function VideoForm() {
         </div>
       </div>
 
-      {/* Language + Duration */}
+      {/* Language + Voice */}
       <div className="grid md:grid-cols-2 gap-4">
         <div>
           <label className="label">Language</label>
           <select
             className="input"
             value={language}
-            onChange={(e) => setLanguage(e.target.value)}
+            onChange={(e) => onLanguageChange(e.target.value)}
           >
             {LANGUAGES.map((l) => (
               <option key={l.value} value={l.value}>
@@ -143,21 +180,38 @@ export default function VideoForm() {
           </select>
         </div>
         <div>
-          <label className="label">Duration: {duration}s</label>
-          <input
-            type="range"
-            min={15}
-            max={120}
-            step={5}
-            value={duration}
-            onChange={(e) => setDuration(Number(e.target.value))}
-            className="w-full accent-brand-500"
-          />
-          <div className="flex justify-between text-xs text-zinc-500">
-            <span>15s</span>
-            <span>60s</span>
-            <span>120s</span>
-          </div>
+          <label className="label">Voice (Edge TTS, free)</label>
+          <select
+            className="input"
+            value={voice}
+            onChange={(e) => setVoice(e.target.value)}
+          >
+            <option value="default">Auto (best for {language.toUpperCase()})</option>
+            {voiceOptions.map((v) => (
+              <option key={v.value} value={v.value}>
+                {v.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Duration */}
+      <div>
+        <label className="label">Duration: {duration}s</label>
+        <input
+          type="range"
+          min={15}
+          max={120}
+          step={5}
+          value={duration}
+          onChange={(e) => setDuration(Number(e.target.value))}
+          className="w-full accent-brand-500"
+        />
+        <div className="flex justify-between text-xs text-zinc-500">
+          <span>15s</span>
+          <span>60s</span>
+          <span>120s</span>
         </div>
       </div>
 

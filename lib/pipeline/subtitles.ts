@@ -1,10 +1,11 @@
-import OpenAI, { toFile } from "openai";
+import Groq from "groq-sdk";
+import { toFile } from "groq-sdk/uploads";
 import fs from "fs/promises";
 import path from "path";
 import { getEnv } from "../env";
 
 const env = getEnv();
-const openai = new OpenAI({ apiKey: env.OPENAI_API_KEY });
+const groq = new Groq({ apiKey: env.GROQ_API_KEY });
 
 export interface Word {
   word: string;
@@ -25,22 +26,27 @@ export interface SubtitleResult {
 }
 
 /**
- * Whisper word-level timestamps -> styled .ass or plain .srt
+ * Groq Whisper Large v3 — word-level timestamps -> styled .ass or plain .srt.
+ * Free, ~10x faster than OpenAI Whisper.
  */
 export async function generateSubtitles(args: SubtitleArgs): Promise<SubtitleResult> {
   const buf = await fs.readFile(args.audioPath);
   const file = await toFile(buf, path.basename(args.audioPath));
 
-  const transcript = await openai.audio.transcriptions.create({
+  const transcript = await groq.audio.transcriptions.create({
     file,
-    model: "whisper-1",
+    model: "whisper-large-v3",
     response_format: "verbose_json",
     timestamp_granularities: ["word"],
   });
 
   // @ts-expect-error verbose_json includes words at runtime
   const rawWords: Array<{ word: string; start: number; end: number }> = transcript.words ?? [];
-  const words: Word[] = rawWords.map((w) => ({ word: w.word.trim(), start: w.start, end: w.end }));
+  const words: Word[] = rawWords.map((w) => ({
+    word: w.word.trim(),
+    start: w.start,
+    end: w.end,
+  }));
 
   const format = args.format ?? "ass";
   const content = format === "ass" ? buildAss(words) : buildSrt(words);
@@ -66,7 +72,6 @@ function fmtTimeAss(t: number) {
 }
 
 function buildSrt(words: Word[]): string {
-  // Group words into ~3-word chunks
   const chunks: Word[][] = [];
   for (let i = 0; i < words.length; i += 3) chunks.push(words.slice(i, i + 3));
   return chunks
@@ -99,7 +104,6 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       const start = fmtTimeAss(w.start);
       const end = fmtTimeAss(w.end);
       const text = w.word.replace(/[{}\\]/g, "").toUpperCase();
-      // pop-in effect
       return `Dialogue: 0,${start},${end},Default,,0,0,0,,{\\fad(80,40)\\t(0,150,\\fscx115\\fscy115)}${text}`;
     })
     .join("\n");
